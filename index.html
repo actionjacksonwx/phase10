@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Phase 10 Scorekeeper</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-light: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #22c55e;
+      --success-bg: rgba(34, 197, 94, 0.16);
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.16);
+      --warning: #f59e0b;
+      --warning-bg: rgba(245, 158, 11, 0.16);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding-bottom: 40px;
+    }
+
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      gap: 8px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: -0.02em;
+    }
+
+    .sync-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+    .sync-dot.ok { background: var(--success); }
+    .sync-dot.syncing { background: var(--warning); }
+    .sync-dot.error { background: var(--danger); }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      cursor: pointer;
+      color: var(--text);
+      background: var(--surface-light);
+      transition: transform 0.06s ease, opacity 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #0f172a;
+      width: 100%;
+    }
+
+    button.success {
+      background: var(--success);
+      color: #052e16;
+      width: 100%;
+    }
+
+    button.danger {
+      background: var(--danger-bg);
+      color: #fca5a5;
+    }
+
+    button.ghost {
+      background: transparent;
+      border: 1px solid var(--surface-light);
+      padding: 8px 12px;
+      font-size: 0.85rem;
+    }
+
+    button.small {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-row > button {
+      flex: 1;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-light);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+      margin-bottom: 12px;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+
+    /* Game List */
+    .game-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      background: #0f172a;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      gap: 10px;
+    }
+
+    .game-item-info {
+      flex: 1;
+      cursor: pointer;
+    }
+
+    .game-item-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .game-item-meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Banner */
+    .banner {
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .banner.dealer {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .banner.winner {
+      background: var(--success-bg);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      font-size: 1.05rem;
+    }
+
+    /* Scoreboard */
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px;
+      background: #0f172a;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      border: 1px solid transparent;
+    }
+
+    .player-row.is-dealer {
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .player-row.is-winner {
+      border-color: var(--success);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    .player-name {
+      font-weight: 700;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .badge.dealer { background: rgba(56, 189, 248, 0.25); color: #7dd3fc; }
+    .badge.winner { background: var(--success-bg); color: #86efac; }
+    .badge.done { background: var(--warning-bg); color: #fcd34d; }
+
+    .player-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .player-score {
+      font-size: 1.4rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      min-width: 56px;
+      text-align: right;
+    }
+
+    /* Round entry */
+    .round-entry-row {
+      display: grid;
+      grid-template-columns: 1fr 90px 104px;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .round-entry-row:last-child {
+      border-bottom: none;
+    }
+
+    .round-entry-row input[type="number"] {
+      margin-bottom: 0;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .phase-toggle {
+      padding: 10px 8px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+      background: var(--surface-light);
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .phase-toggle.passed {
+      background: var(--success);
+      color: #052e16;
+    }
+
+    /* History */
+    .history-item {
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .history-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .history-pill {
+      background: var(--surface);
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .history-pill.passed {
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 20px;
+      width: 100%;
+      max-width: 360px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .modal h3 {
+      margin: 0 0 8px 0;
+    }
+
+    .modal p {
+      margin: 0 0 18px 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 18px 8px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Phase 10 Scorekeeper</h1>
+      <button id="btn-home" class="ghost hidden">Home</button>
+    </header>
+
+    <div class="sync-bar">
+      <span id="sync-dot" class="sync-dot"></span>
+      <span id="sync-text">Local mode (no API URL set)</span>
+      <button id="btn-refresh" class="ghost small" style="margin-left:auto;">Sync</button>
+    </div>
+
+    <!-- HOME VIEW -->
+    <section id="view-home">
+      <div class="card">
+        <button id="btn-new-game" class="primary">Start New Game</button>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 12px 0; font-size:1.05rem;">Existing Games</h2>
+        <div id="games-list"></div>
+      </div>
+    </section>
+
+    <!-- NEW GAME VIEW -->
+    <section id="view-setup" class="hidden">
+      <div class="card">
+        <h2 style="margin:0 0 14px 0; font-size:1.1rem;">New Game Setup</h2>
+        <label for="player-count">Number of Players</label>
+        <select id="player-count">
+          <option value="2">2 Players</option>
+          <option value="3">3 Players</option>
+          <option value="4" selected>4 Players</option>
+          <option value="5">5 Players</option>
+          <option value="6">6 Players</option>
+        </select>
+
+        <p style="font-size:0.82rem; color:var(--muted); margin:4px 0 12px 0;">
+          Enter names in turn order so dealer rotation stays accurate.
+        </p>
+
+        <div id="player-name-inputs"></div>
+
+        <div class="btn-row" style="margin-top:8px;">
+          <button id="btn-cancel-setup" class="ghost">Cancel</button>
+          <button id="btn-start-game" class="primary">Begin Game</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACTIVE GAME VIEW -->
+    <section id="view-game" class="hidden">
+      <div id="winner-banner" class="banner winner hidden"></div>
+      <div id="dealer-banner" class="banner dealer"></div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h2 style="margin:0; font-size:1.05rem;">Scoreboard</h2>
+          <span id="round-counter" style="font-size:0.85rem; color:var(--muted);"></span>
+        </div>
+        <div id="scoreboard-list"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h2 id="entry-title" style="margin:0; font-size:1.05rem;">Enter Round 1</h2>
+          <button id="btn-cancel-edit" class="ghost small hidden">Cancel Edit</button>
+        </div>
+        <div id="round-entry-list"></div>
+        <button id="btn-save-round" class="success" style="margin-top:12px;">Save Round</button>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 10px 0; font-size:1.05rem;">Round History</h2>
+        <div id="history-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- CONFIRM MODAL -->
+  <div id="confirm-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3 id="modal-title">Confirm</h3>
+      <p id="modal-message">Are you sure?</p>
+      <div class="btn-row">
+        <button id="modal-cancel" class="ghost">Cancel</button>
+        <button id="modal-confirm" class="danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW:
+    // Example: 'https://script.google.com/macros/s/AKfycb.../exec'
+    // =========================================================
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxAHPUich479wjdRMBklHdUDjjM0Mov455VdzOGiFDcI9rjbV9hTiAh0SxFtYEAr4lv/exec';
+
+    const STORAGE_KEY = 'phase10_games_v1';
+    let games = [];
+    let currentGameId = null;
+    let editingRoundIndex = null;
+    let modalConfirmCallback = null;
+
+    // Elements
+    const views = {
+      home: document.getElementById('view-home'),
+      setup: document.getElementById('view-setup'),
+      game: document.getElementById('view-game')
+    };
+    const btnHome = document.getElementById('btn-home');
+    const btnRefresh = document.getElementById('btn-refresh');
+    const syncDot = document.getElementById('sync-dot');
+    const syncText = document.getElementById('sync-text');
+
+    // Sync helpers
+    function setSyncStatus(state, text) {
+      syncDot.className = 'sync-dot ' + (state || '');
+      syncText.textContent = text;
+    }
+
+    function loadLocalGames() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalGames() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(games));
+    }
+
+    async function syncFromCloud() {
+      if (!API_URL || API_URL.includes('YOUR_DEPLOY_ID')) {
+        setSyncStatus('', 'Local mode (paste API_URL to sync)');
+        return;
+      }
+      setSyncStatus('syncing', 'Syncing with Google Sheets...');
+      try {
+        const res = await fetch(API_URL, { cache: 'no-store' });
+        const data = await res.json();
+        if (Array.isArray(data.games)) {
+          games = data.games;
+          saveLocalGames();
+          setSyncStatus('ok', 'Synced • ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+          renderActiveView();
+        }
+      } catch (err) {
+        console.warn('Sync failed:', err);
+        setSyncStatus('error', 'Offline — showing local copy');
+      }
+    }
+
+    async function pushGameToCloud(game) {
+      saveLocalGames();
+      if (!API_URL || API_URL.includes('YOUR_DEPLOY_ID')) return;
+      setSyncStatus('syncing', 'Saving to Google Sheets...');
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'save', game })
+        });
+        setSyncStatus('ok', 'Saved • ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      } catch (err) {
+        console.warn('Push failed:', err);
+        setSyncStatus('error', 'Saved locally (cloud unreachable)');
+      }
+    }
+
+    async function deleteGameFromCloud(id) {
+      saveLocalGames();
+      if (!API_URL || API_URL.includes('YOUR_DEPLOY_ID')) return;
+      setSyncStatus('syncing', 'Deleting from Google Sheets...');
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', id })
+        });
+        setSyncStatus('ok', 'Synced');
+      } catch (err) {
+        console.warn('Delete failed:', err);
+        setSyncStatus('error', 'Deleted locally (cloud unreachable)');
+      }
+    }
+
+    // View Switching
+    function showView(name) {
+      Object.entries(views).forEach(([k, el]) => {
+        el.classList.toggle('hidden', k !== name);
+      });
+      btnHome.classList.toggle('hidden', name === 'home');
+      renderActiveView();
+    }
+
+    function renderActiveView() {
+      if (!views.home.classList.contains('hidden')) renderHome();
+      if (!views.game.classList.contains('hidden')) renderGame();
+    }
+
+    // Game Math
+    function computePlayerStats(game) {
+      const stats = game.players.map((name, idx) => ({
+        name,
+        idx,
+        score: 0,
+        phasesCompleted: 0,
+        currentPhase: 1,
+        finishedGame: false
+      }));
+
+      (game.rounds || []).forEach((round) => {
+        round.forEach((entry, idx) => {
+          if (!stats[idx]) return;
+          stats[idx].score += Number(entry.score) || 0;
+          if (entry.passedPhase && stats[idx].phasesCompleted < 10) {
+            stats[idx].phasesCompleted += 1;
+          }
+        });
+      });
+
+      stats.forEach((s) => {
+        s.finishedGame = s.phasesCompleted >= 10;
+        s.currentPhase = Math.min(10, s.phasesCompleted + 1);
+      });
+
+      return stats;
+    }
+
+    function getWinners(stats) {
+      const finishers = stats.filter((s) => s.finishedGame);
+      if (finishers.length === 0) return [];
+      const minScore = Math.min(...finishers.map((f) => f.score));
+      return finishers.filter((f) => f.score === minScore);
+    }
+
+    function formatDate(iso) {
+      const d = new Date(iso);
+      return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) +
+        ' • ' +
+        d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    }
+
+    // Home Rendering
+    function renderHome() {
+      const list = document.getElementById('games-list');
+      if (games.length === 0) {
+        list.innerHTML = '<div class="empty-state">No saved games yet. Tap <strong>Start New Game</strong> to begin.</div>';
+        return;
+      }
+
+      list.innerHTML = '';
+      games.forEach((game) => {
+        const stats = computePlayerStats(game);
+        const winners = getWinners(stats);
+        const roundCount = (game.rounds || []).length;
+
+        const item = document.createElement('div');
+        item.className = 'game-item';
+
+        const info = document.createElement('div');
+        info.className = 'game-item-info';
+        info.innerHTML = `
+          <div class="game-item-title">${formatDate(game.createdAt)}</div>
+          <div class="game-item-meta">
+            ${game.players.join(', ')} • ${roundCount} round${roundCount === 1 ? '' : 's'}
+            ${winners.length ? ' • Winner: ' + winners.map((w) => w.name).join(' & ') : ''}
+          </div>
+        `;
+        info.addEventListener('click', () => {
+          currentGameId = game.id;
+          editingRoundIndex = null;
+          showView('game');
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'danger small';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', () => {
+          openConfirm(
+            'Delete Game?',
+            'This will remove the game from this device and Google Sheets.',
+            () => {
+              games = games.filter((g) => String(g.id) !== String(game.id));
+              deleteGameFromCloud(game.id);
+              renderHome();
+            }
+          );
+        });
+
+        item.appendChild(info);
+        item.appendChild(delBtn);
+        list.appendChild(item);
+      });
+    }
+
+    // Setup Rendering
+    function renderNameInputs() {
+      const count = Number(document.getElementById('player-count').value);
+      const container = document.getElementById('player-name-inputs');
+      const existing = Array.from(container.querySelectorAll('input')).map((i) => i.value);
+      container.innerHTML = '';
+
+      for (let i = 0; i < count; i++) {
+        const lbl = document.createElement('label');
+        lbl.textContent = `Player ${i + 1}${i === 0 ? ' (Deals Round 1)' : ''}`;
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.placeholder = `Name for Player ${i + 1}`;
+        inp.value = existing[i] || '';
+        container.appendChild(lbl);
+        container.appendChild(inp);
+      }
+    }
+
+    // Game Rendering
+    function renderGame() {
+      const game = games.find((g) => String(g.id) === String(currentGameId));
+      if (!game) {
+        showView('home');
+        return;
+      }
+
+      const stats = computePlayerStats(game);
+      const winners = getWinners(stats);
+      const rounds = game.rounds || [];
+      const dealerIndex = rounds.length % game.players.length;
+
+      // Banners
+      const winnerBanner = document.getElementById('winner-banner');
+      if (winners.length > 0) {
+        winnerBanner.classList.remove('hidden');
+        if (winners.length === 1) {
+          winnerBanner.textContent = `🏆 Winner: ${winners[0].name} (${winners[0].score} pts)`;
+        } else {
+          winnerBanner.textContent = `🏆 Tie Winners: ${winners.map((w) => w.name).join(' & ')} (${winners[0].score} pts)`;
+        }
+      } else {
+        winnerBanner.classList.add('hidden');
+      }
+
+      const dealerBanner = document.getElementById('dealer-banner');
+      dealerBanner.textContent = `Dealer for Round ${rounds.length + 1}: ${game.players[dealerIndex]}`;
+      document.getElementById('round-counter').textContent = `${rounds.length} completed`;
+
+      // Scoreboard
+      const sb = document.getElementById('scoreboard-list');
+      sb.innerHTML = '';
+      stats.forEach((p) => {
+        const isDealer = p.idx === dealerIndex;
+        const isWinner = winners.some((w) => w.idx === p.idx);
+
+        const row = document.createElement('div');
+        row.className = 'player-row' + (isDealer ? ' is-dealer' : '') + (isWinner ? ' is-winner' : '');
+        row.innerHTML = `
+          <div>
+            <div class="player-name">
+              ${p.name}
+              ${isDealer ? '<span class="badge dealer">Dealer</span>' : ''}
+              ${isWinner ? '<span class="badge winner">Winner</span>' : ''}
+              ${p.finishedGame && !isWinner ? '<span class="badge done">Done</span>' : ''}
+            </div>
+            <div class="player-sub">
+              ${p.finishedGame ? 'Completed Phase 10' : 'On Phase ' + p.currentPhase}
+            </div>
+          </div>
+          <div class="player-score">${p.score}</div>
+        `;
+        sb.appendChild(row);
+      });
+
+      // Round Entry Form
+      const entryTitle = document.getElementById('entry-title');
+      const btnCancelEdit = document.getElementById('btn-cancel-edit');
+      const btnSaveRound = document.getElementById('btn-save-round');
+
+      if (editingRoundIndex !== null) {
+        entryTitle.textContent = `Editing Round ${editingRoundIndex + 1}`;
+        btnSaveRound.textContent = `Update Round ${editingRoundIndex + 1}`;
+        btnCancelEdit.classList.remove('hidden');
+      } else {
+        entryTitle.textContent = `Enter Round ${rounds.length + 1}`;
+        btnSaveRound.textContent = `Save Round ${rounds.length + 1}`;
+        btnCancelEdit.classList.add('hidden');
+      }
+
+      const entryList = document.getElementById('round-entry-list');
+      entryList.innerHTML = '';
+      const prefill = editingRoundIndex !== null ? rounds[editingRoundIndex] : null;
+
+      game.players.forEach((name, idx) => {
+        const row = document.createElement('div');
+        row.className = 'round-entry-row';
+
+        const nameEl = document.createElement('div');
+        nameEl.style.fontWeight = '600';
+        nameEl.textContent = name;
+
+        const scoreInput = document.createElement('input');
+        scoreInput.type = 'number';
+        scoreInput.inputMode = 'numeric';
+        scoreInput.min = '0';
+        scoreInput.step = '5';
+        scoreInput.placeholder = '0';
+        scoreInput.dataset.idx = idx;
+        scoreInput.value = prefill && prefill[idx] ? prefill[idx].score : '';
+
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        const passed = prefill && prefill[idx] ? Boolean(prefill[idx].passedPhase) : false;
+        toggle.className = 'phase-toggle' + (passed ? ' passed' : '');
+        toggle.dataset.passed = passed ? 'true' : 'false';
+        toggle.dataset.idx = idx;
+        toggle.textContent = passed ? '✓ Passed' : 'Did Not Pass';
+        toggle.addEventListener('click', () => {
+          const next = toggle.dataset.passed !== 'true';
+          toggle.dataset.passed = next ? 'true' : 'false';
+          toggle.classList.toggle('passed', next);
+          toggle.textContent = next ? '✓ Passed' : 'Did Not Pass';
+        });
+
+        row.appendChild(nameEl);
+        row.appendChild(scoreInput);
+        row.appendChild(toggle);
+        entryList.appendChild(row);
+      });
+
+      // History
+      const historyList = document.getElementById('history-list');
+      if (rounds.length === 0) {
+        historyList.innerHTML = '<div class="empty-state">No rounds recorded yet.</div>';
+        return;
+      }
+
+      historyList.innerHTML = '';
+      // Show newest round first
+      for (let r = rounds.length - 1; r >= 0; r--) {
+        const round = rounds[r];
+        const card = document.createElement('div');
+        card.className = 'history-item';
+
+        const pills = game.players.map((name, idx) => {
+          const entry = round[idx] || { score: 0, passedPhase: false };
+          return `<span class="history-pill ${entry.passedPhase ? 'passed' : ''}">${name}: ${entry.score}${entry.passedPhase ? ' ✓' : ''}</span>`;
+        }).join('');
+
+        card.innerHTML = `
+          <div class="history-header">
+            <span>Round ${r + 1}</span>
+            <div style="display:flex; gap:6px;">
+              <button class="ghost small" data-edit="${r}">Edit</button>
+              <button class="danger small" data-del="${r}">Delete</button>
+            </div>
+          </div>
+          <div class="history-grid">${pills}</div>
+        `;
+
+        card.querySelector('[data-edit]').addEventListener('click', () => {
+          editingRoundIndex = r;
+          renderGame();
+          document.getElementById('entry-title').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+
+        card.querySelector('[data-del]').addEventListener('click', () => {
+          openConfirm(
+            `Delete Round ${r + 1}?`,
+            'Totals and dealer order will recalculate automatically.',
+            () => {
+              game.rounds.splice(r, 1);
+              if (editingRoundIndex === r) editingRoundIndex = null;
+              pushGameToCloud(game);
+              renderGame();
+            }
+          );
+        });
+
+        historyList.appendChild(card);
+      }
+    }
+
+    // Confirm Modal
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+      modalConfirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('modal-cancel').addEventListener('click', () => {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      modalConfirmCallback = null;
+    });
+
+    document.getElementById('modal-confirm').addEventListener('click', () => {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      if (modalConfirmCallback) modalConfirmCallback();
+      modalConfirmCallback = null;
+    });
+
+    // Event Listeners
+    btnHome.addEventListener('click', () => showView('home'));
+    btnRefresh.addEventListener('click', syncFromCloud);
+
+    document.getElementById('btn-new-game').addEventListener('click', () => {
+      renderNameInputs();
+      showView('setup');
+    });
+
+    document.getElementById('player-count').addEventListener('change', renderNameInputs);
+    document.getElementById('btn-cancel-setup').addEventListener('click', () => showView('home'));
+
+    document.getElementById('btn-start-game').addEventListener('click', () => {
+      const inputs = Array.from(document.querySelectorAll('#player-name-inputs input'));
+      const players = inputs.map((inp, i) => inp.value.trim() || `Player ${i + 1}`);
+      const newGame = {
+        id: 'g_' + Date.now(),
+        createdAt: new Date().toISOString(),
+        players,
+        rounds: []
+      };
+      games.unshift(newGame);
+      currentGameId = newGame.id;
+      editingRoundIndex = null;
+      pushGameToCloud(newGame);
+      showView('game');
+    });
+
+    document.getElementById('btn-cancel-edit').addEventListener('click', () => {
+      editingRoundIndex = null;
+      renderGame();
+    });
+
+    document.getElementById('btn-save-round').addEventListener('click', () => {
+      const game = games.find((g) => String(g.id) === String(currentGameId));
+      if (!game) return;
+
+      const scoreInputs = document.querySelectorAll('#round-entry-list input[type="number"]');
+      const toggles = document.querySelectorAll('#round-entry-list .phase-toggle');
+
+      const roundData = game.players.map((_, idx) => ({
+        score: Math.max(0, parseInt(scoreInputs[idx].value, 10) || 0),
+        passedPhase: toggles[idx].dataset.passed === 'true'
+      }));
+
+      if (editingRoundIndex !== null) {
+        game.rounds[editingRoundIndex] = roundData;
+        editingRoundIndex = null;
+      } else {
+        game.rounds.push(roundData);
+      }
+
+      pushGameToCloud(game);
+      renderGame();
+    });
+
+    // Init
+    games = loadLocalGames();
+    showView('home');
+    syncFromCloud();
+  </script>
+</body>
+</html>
